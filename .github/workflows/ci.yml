@@ -1,0 +1,32 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: portico_ci }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/portico_ci
+      SESSION_PEPPER: ci-session-pepper-0123456789abcdef0123456789
+      ENCRYPTION_KEY: ci-encryption-key-0123456789abcdef0123456789
+      KEY_PEPPER: ci-key-pepper-0123456789abcdef0123456789abc
+      GATEWAY_NODE_SECRET: ci-gateway-node-secret-0123456789abcdef01
+      SNAPSHOT_SIGNING_SECRET: ci-snapshot-signing-secret-0123456789abc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
